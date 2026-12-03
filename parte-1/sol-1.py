@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Part 1: route of minimum distance between two airports.
-
+"""
 Usage: ./sol-1.py input-file output-file
 
 It runs the executable built by the Makefile in the directory of this script.
