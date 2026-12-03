@@ -22,7 +22,7 @@
 #include "busqueda.hpp"
 #include "estado.hpp"
 #include "grafo.hpp"
-
+// Manager: connects the input file, the graph, the search and the output.
 class Manager {
 public:
     // data_directory is where vertices.csv and edges.csv are.
@@ -37,15 +37,16 @@ public:
     // Throws std::runtime_error if a file or an airport code is not valid.
     void run() {
         readInput();
-
+        // Load the airport graph and share it with every state.
         const Graph graph = Graph::load(data_directory_);
         State::init(graph);
-
+        // Bucket queue sized with the smallest and largest operator cost, then
+        // Dijkstra (brute_force = true) from origin to destination.
         const BucketOpenList<State> open(State::minCost(), State::maxCost());
         Solver<State, BucketOpenList<State>> solver(
             stateOf(graph, origin_), stateOf(graph, destination_), true, open);
         const std::optional<Solution<State>> solution = solver.solve();
-
+        // Print the solution on screen and write it to the output file.
         report(describe(graph, solution));
 
         // Search statistics for the analysis. They are shown only on request, on
@@ -58,18 +59,20 @@ public:
     }
 
 private:
+    // Reads the origin and destination IATA codes; rejects missing or extra data.
     void readInput() {
         std::ifstream input(input_file_);
         if (!input) {
             throw std::runtime_error("cannot open input file " + input_file_.string());
         }
+
         std::string extra;
         if (!(input >> origin_ >> destination_) || (input >> extra)) {
             throw std::runtime_error(input_file_.string() +
                                      ": expected two airport codes, one per line");
         }
     }
-
+    // Converts an IATA code into the state of that airport.
     static State stateOf(const Graph& graph, const std::string& iata) {
         const std::optional<int> airport = graph.findAirport(iata);
         if (!airport) throw std::runtime_error("unknown airport: " + iata);
@@ -86,7 +89,7 @@ private:
         std::ostringstream text;
         text << hundredths / 100 << '.' << std::setw(2) << std::setfill('0')
              << hundredths % 100 << '\n';
-
+        // Route: IATA codes from origin to destination, separated by " - ".
         const char* separator = "";
         for (const Node<State>& node : solution->path) {
             text << separator << graph.airport(node.state().airport()).iata;
@@ -95,7 +98,7 @@ private:
         text << '\n';
         return text.str();
     }
-
+    // Writes the text to the output file first, then shows it on screen.
     void report(const std::string& text) const {
         std::ofstream output(output_file_);
         output << text << std::flush;
@@ -104,7 +107,7 @@ private:
         }
         std::cout << text;
     }
-
+    // Members: paths given by the script, and the airports read from the input.
     std::filesystem::path input_file_;
     std::filesystem::path output_file_;
     std::filesystem::path data_directory_;

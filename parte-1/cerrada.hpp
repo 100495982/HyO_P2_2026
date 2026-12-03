@@ -28,6 +28,7 @@ public:
 
     // Index of the closed node holding this state, or npos if there is none.
     std::size_t find(State state) const {
+        // Average O(1) lookup in the hash table.
         const auto found = index_by_state_.find(state);
         return found == index_by_state_.end() ? npos : found->second;
     }
@@ -38,6 +39,8 @@ public:
         const std::size_t existing = find(node.state());
         if (existing != npos) return existing;
 
+        // The new node goes at the end of the vector, so its index is the
+        // current size. Both insertions are O(1) on average.
         const std::size_t index = nodes_.size();
         nodes_.push_back(node);
         index_by_state_.emplace(node.state(), index);
@@ -48,9 +51,13 @@ public:
     // insert(). Throws std::out_of_range if the index is not in use.
     const Node<State>& operator[](std::size_t index) const { return nodes_.at(index); }
 
+    // Number of closed nodes (useful for statistics and memory estimates).
     std::size_t size() const { return nodes_.size(); }
 
 private:
+    // Members:
+    // index_by_state_ -> hash table: state -> index of its node in nodes_
+    // nodes_          -> closed nodes in closing order; indices are back pointers
     std::unordered_multimap<State, std::size_t> index_by_state_;
     std::vector<Node<State>> nodes_;
 };
