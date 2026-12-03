@@ -20,11 +20,12 @@
 // A state is as small as an int, so it is passed by value.
 class State {
 public:
+    // Seconds in a day: flight schedules repeat every 24 hours.
     static constexpr std::int64_t kSecondsPerDay = 24 * 60 * 60;
 
     // Description of an operator: the flight that was taken.
     using Operator = const Flight*;
-
+    // No default constructor: a state must always name an airport.
     State() = delete;
     explicit State(int airport) : airport_(airport) {}
 
@@ -36,7 +37,8 @@ public:
         graph_ = &graph;
         start_s_ = start_s;
         slack_s_ = slack_s;
-
+        // Scan every flight to find the shortest and longest duration; the
+        // bucket queue needs the operator cost bounds to size its buckets.
         std::int64_t shortest = std::numeric_limits<std::int64_t>::max();
         std::int64_t longest = 0;
         for (std::size_t id = 0; id < graph.airportCount(); ++id) {
@@ -50,7 +52,7 @@ public:
         min_cost_ = shortest;
         max_cost_ = slack_s + kSecondsPerDay - 1 + longest;
     }
-
+    // Access to the shared graph (used by the manager to print the route).
     static const Graph& graph() { return *graph_; }
 
     // Smallest and largest cost of any operator, available after init().
@@ -58,7 +60,7 @@ public:
     static std::int64_t maxCost() { return max_cost_; }
 
     int airport() const { return airport_; }
-
+    // Goal test: the traveller has landed at the destination airport.
     bool goal(State target) const { return *this == target; }
 
     // Operators: take a flight that leaves this airport. For each of them, calls
@@ -73,6 +75,9 @@ public:
     template <class F>
         requires std::invocable<F&, std::int64_t, State, Operator>
     void children(std::int64_t g, F&& callable) const {
+        // Precondition: the flight leaves from the current airport.
+        // Postcondition: the traveller is at flight.destination, at time g + cost.
+        // Cost: slack + wait + flight duration, in seconds.
         const std::int64_t slack = g > 0 ? slack_s_ : 0;
         const std::int64_t ready = start_s_ + g + slack;  // earliest departure
         for (const Flight& flight : graph_->flightsFrom(airport_)) {
@@ -80,10 +85,13 @@ public:
             const std::int64_t wait =
                 ((flight.departure_s - ready) % kSecondsPerDay + kSecondsPerDay) %
                 kSecondsPerDay;
+            // Example: ready at 23:00 for a flight at 01:00 -> wait of 2 h,
+            // because the flight is taken on the next day.
             callable(slack + wait + flight.duration_s, State{flight.destination}, &flight);
         }
     }
-
+    // Two states are equal if they are at the same airport (needed by the
+    // closed list and the goal test).
     bool operator==(const State& other) const = default;
 
 private:
@@ -101,6 +109,7 @@ private:
 template <>
 struct std::hash<State> {
     std::size_t operator()(State state) const noexcept {
+        // Airport ids are unique integers, so hashing the id is enough.
         return std::hash<int>{}(state.airport());
     }
 };

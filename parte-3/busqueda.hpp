@@ -45,7 +45,9 @@ struct Solution {
     std::int64_t cost;
     std::vector<Node<State>> path;
 };
-
+// Solver: generic best-first search engine. The same class runs Dijkstra
+// (brute_force = true, h = 0) and A* (brute_force = false, h from State).
+// The problem data lives in its members, so solve() takes no arguments.
 template <class State, class Open>
     requires OpenListFor<Open, State>
 class Solver {
@@ -55,6 +57,7 @@ public:
     // without a heuristic.
     Solver(State start, State goal, bool brute_force, const Open& open = Open{})
         : start_(start), goal_(goal), brute_force_(brute_force), open_(open) {
+        // A* needs h(); fail early if the state does not provide one.
         if (!brute_force_ && !HasHeuristic<State>) {
             throw std::invalid_argument("this state has no heuristic");
         }
@@ -63,6 +66,7 @@ public:
     // Returns an optimal path from the start to the goal, or nothing if the goal
     // cannot be reached.
     std::optional<Solution<State>> solve() {
+        // Only the search is timed; loading the graph is not included.
         const auto begin = std::chrono::steady_clock::now();
         std::optional<Solution<State>> solution = search();
         seconds_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - begin)
@@ -76,42 +80,55 @@ public:
     double seconds() const { return seconds_; }           // elapsed time
 
 private:
+    // Main search loop: pop the best node, close it, test the goal, expand it.
     std::optional<Solution<State>> search() {
+        // Reset the lists and counters so solve() can be called more than once.
         open_.clear();
         closed_ = ClosedList<State>();
         expanded_ = 0;
         generated_ = 0;
 
+        // The start node has g = 0 and no parent; it is the first node in open.
+        // The same vector is reused later for each batch of successors.
         std::vector<Node<State>> successors{Node<State>(start_, 0, heuristic(start_))};
         open_.insert(successors);
 
+        // If open runs out before the goal is popped, the goal is unreachable.
         while (!open_.empty()) {
             const Node<State> node = open_.pop();
 
             // The open list may return a state more than once. The first node
             // popped for it is the cheapest, so later ones are discarded.
             if (closed_.find(node.state()) != ClosedList<State>::npos) continue;
+            // Close the node; its index in the closed list acts as a back pointer
+            // for its children.
             const std::size_t index = closed_.insert(node);
 
             // The goal is tested now, not when it is generated: only a popped
             // node is guaranteed to have been reached by an optimal path.
             if (node.state().goal(goal_)) return pathTo(index);
 
+            // Expand the node: generate every successor through children().
             ++expanded_;
             successors.clear();
             node.state().children(
                 node.g(),
                 [&](std::int64_t cost, State next, typename State::Operator applied) {
                     ++generated_;
+                    // Successors whose state is already closed have an optimal
+                    // path already, so they are not added to open.
                     if (closed_.find(next) != ClosedList<State>::npos) return;
+                    // New node: g = parent's g + operator cost, parent = index.
                     successors.emplace_back(next, node.g() + cost, heuristic(next),
                                             index, applied);
                 });
+            // All successors are inserted in open as one batch.
             open_.insert(successors);
         }
         return std::nullopt;
     }
 
+    // Returns h(state) for A*, or 0 for Dijkstra or states without a heuristic.
     std::int64_t heuristic(State state) const {
         if constexpr (HasHeuristic<State>) {
             if (!brute_force_) return state.h(goal_);
@@ -125,10 +142,17 @@ private:
         for (std::size_t i = index; i != Node<State>::kNoParent; i = closed_[i].parent()) {
             solution.path.push_back(closed_[i]);
         }
+        // The path was built from goal to start, so reverse it.        
         std::reverse(solution.path.begin(), solution.path.end());
         return solution;
     }
 
+    // Members:
+    // start_, goal_ -> initial and goal states of the problem
+    // brute_force_  -> true for Dijkstra (h = 0), false for A*
+    // open_         -> open list (bucket queue in parts 1 and 3, merge list in part 2)
+    // closed_       -> closed list: expanded nodes, indexed for path reconstruction
+    // expanded_, generated_, seconds_ -> statistics for the analysis
     State start_;
     State goal_;
     bool brute_force_;
