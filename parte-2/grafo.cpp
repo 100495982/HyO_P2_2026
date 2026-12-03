@@ -12,12 +12,15 @@
 #include <iterator>
 #include <regex>
 #include <stdexcept>
+// Helpers in an anonymous namespace: visible only inside this file.
 
 namespace {
 
 // One CSV field: either quoted (may contain commas and doubled quotes) or plain.
+// Number with optional sign, decimals and exponent (captured).
 const std::string kField = R"re((?:"(?:[^"\r\n]|"")*"|[^,"\r\n]*))re";
 const std::string kNumber = R"re((-?[0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?))re";
+// IATA code: three uppercase letters or digits (captured).
 const std::string kIata = "([A-Z0-9]{3})";
 // ISO 8601 UTC timestamp; only hours, minutes and seconds are captured.
 const std::string kTime =
@@ -36,7 +39,8 @@ std::regex recordPattern(const std::vector<std::string>& columns) {
     pattern += R"re((?=[,\r\n]|$))re";
     return std::regex(pattern);
 }
-
+// Reads the whole file into one string (multiline reading with one regex search
+// per record).
 std::string readFile(const std::filesystem::path& file) {
     std::ifstream input(file, std::ios::binary);
     if (!input) throw std::runtime_error("cannot open " + file.string());
@@ -44,6 +48,7 @@ std::string readFile(const std::filesystem::path& file) {
                        std::istreambuf_iterator<char>());
 }
 
+// Builds an error message with the file name and line number.
 std::runtime_error parseError(const std::filesystem::path& file, std::size_t line,
                               const std::string& reason) {
     return std::runtime_error(file.string() + ":" + std::to_string(line) + ": " + reason);
@@ -59,7 +64,7 @@ void forEachRecord(const std::filesystem::path& file, const std::string& expecte
     if (!text.starts_with(expected_header) || header_end == std::string::npos) {
         throw parseError(file, 1, "unexpected header");
     }
-
+    // cursor points at the start of the current line, right after the header.
     auto cursor = text.cbegin() + header_end + 1;
     std::smatch match;
     for (std::size_t line = 2; cursor != text.cend(); ++line) {
@@ -68,11 +73,14 @@ void forEachRecord(const std::filesystem::path& file, const std::string& expecte
             ++cursor;
             continue;
         }
+        // match_continuous forces the match to start exactly at the cursor, so
+        // every line must be a valid record.
         if (!std::regex_search(cursor, text.cend(), match, record,
                                std::regex_constants::match_continuous)) {
             throw parseError(file, line, "malformed record");
         }
         onRecord(match, line);
+        // Skip the rest of the line (unchecked columns) and go to the next one.        
         cursor = std::find(match[0].second, text.cend(), '\n');
         if (cursor != text.cend()) ++cursor;
     }
@@ -98,6 +106,7 @@ int secondsOfDay(const std::smatch& match, std::size_t first_group) {
 
 }  // namespace
 
+// Builds the graph: airports first, so flights can be mapped to airport ids.
 Graph Graph::load(const std::filesystem::path& directory) {
     Graph graph;
     graph.loadAirports(directory / "vertices.csv");
@@ -106,6 +115,7 @@ Graph Graph::load(const std::filesystem::path& directory) {
     return graph;
 }
 
+// Average O(1) lookup of an IATA code in the hash table.
 std::optional<int> Graph::findAirport(const std::string& iata) const {
     const auto found = id_by_iata_.find(iata);
     if (found == id_by_iata_.end()) return std::nullopt;
@@ -118,6 +128,8 @@ void Graph::loadAirports(const std::filesystem::path& file) {
 
     forEachRecord(file, "acronym,longitude_deg,latitude_deg,", record,
                   [&](const std::smatch& match, std::size_t line) {
+        // Capture groups: 1 = IATA, 2 = longitude, 3 = latitude.
+        // The id of each airport is its position in airports_.
         Airport airport{match[1].str(), std::stod(match[3].str()), std::stod(match[2].str())};
         const int id = static_cast<int>(airports_.size());
         if (!id_by_iata_.emplace(airport.iata, id).second) {
@@ -126,6 +138,7 @@ void Graph::loadAirports(const std::filesystem::path& file) {
         airports_.push_back(airport);
     });
 
+    // One adjacency list per airport.    
     flights_.resize(airports_.size());
     connections_.resize(airports_.size());
 }
@@ -155,9 +168,12 @@ void Graph::loadFlights(const std::filesystem::path& file) {
         "airline_country,airline_active_openflights,flight_number,callsign,";
 
     forEachRecord(file, header, record, [&](const std::smatch& match, std::size_t line) {
+        // Capture groups: 1-2 origin and destination, 3-5 departure HH:MM:SS,
+        // 6-8 arrival HH:MM:SS, 9 haversine_km, 10 airline, 11 callsign.
         const auto origin = findAirport(match[1].str());
         const auto destination = findAirport(match[2].str());
         if (!origin || !destination) throw parseError(file, line, "unknown airport");
+        // Self-loops (same origin and destination) are counted and discarded.
         if (*origin == *destination) {
             ++discarded_self_loops_;
             return;
@@ -173,12 +189,16 @@ void Graph::loadFlights(const std::filesystem::path& file) {
             throw parseError(file, line, "duration and distance must be positive");
         }
 
+        // Add the flight to its origin's adjacency list, with quotes removed
+        // from the callsign and airline names.        
         flights_[*origin].push_back({*origin, *destination, departure, duration, distance,
                                      unquote(match[11].str()), unquote(match[10].str())});
         ++flight_count_;
     });
 }
 
+// Derives the distinct connections (parts 1 and 2) from the flights:
+// one entry per (origin, destination) pair.
 void Graph::buildConnections() {
     for (std::size_t id = 0; id < flights_.size(); ++id) {
         std::vector<Connection>& links = connections_[id];
@@ -190,6 +210,7 @@ void Graph::buildConnections() {
             if (a.destination != b.destination) return a.destination < b.destination;
             return a.distance_m < b.distance_m;
         });
+        // Remove repeated destinations, keeping the first (shortest) one.
         const auto last = std::unique(links.begin(), links.end(),
                                       [](const Connection& a, const Connection& b) {
                                           return a.destination == b.destination;
