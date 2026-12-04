@@ -82,7 +82,7 @@ public:
         current_ = 0;
         popped_ = false;
     }
-    // Number of buckets allocated (useful for the part 4 analysis).
+    // Number of buckets allocated.
     std::size_t bucketCount() const { return buckets_.size(); }
 
 private:

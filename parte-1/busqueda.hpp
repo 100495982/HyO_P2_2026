@@ -88,7 +88,7 @@ private:
         expanded_ = 0;
         generated_ = 0;
 
-        // The start node has g = 0 and no parent; it is the first node in open.
+        // The start node has g = 0 and no parent, it is the first node in open.
         // The same vector is reused later for each batch of successors.
         std::vector<Node<State>> successors{Node<State>(start_, 0, heuristic(start_))};
         open_.insert(successors);
