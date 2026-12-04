@@ -62,12 +62,12 @@ private:
     // Reads the origin and destination IATA codes; rejects missing or extra data.
     void readInput() {
         std::ifstream input(input_file_);
-        if (!input) {
+        if (not input) {
             throw std::runtime_error("cannot open input file " + input_file_.string());
         }
 
         std::string extra;
-        if (!(input >> origin_ >> destination_) || (input >> extra)) {
+        if (not (input >> origin_ >> destination_) || (input >> extra)) {
             throw std::runtime_error(input_file_.string() +
                                      ": expected two airport codes, one per line");
         }
@@ -75,14 +75,14 @@ private:
     // Converts an IATA code into the state of that airport.
     static State stateOf(const Graph& graph, const std::string& iata) {
         const std::optional<int> airport = graph.findAirport(iata);
-        if (!airport) throw std::runtime_error("unknown airport: " + iata);
+        if (not airport) throw std::runtime_error("unknown airport: " + iata);
         return State{*airport};
     }
 
     // Text of the solution, in the format of the output file.
     static std::string describe(const Graph& graph,
                                 const std::optional<Solution<State>>& solution) {
-        if (!solution) return "No route found\n";
+        if (not solution) return "No route found\n";
 
         // Metres to kilometres rounded to two decimals, using only integers.
         const std::int64_t hundredths = (solution->cost + 5) / 10;
@@ -102,7 +102,7 @@ private:
     void report(const std::string& text) const {
         std::ofstream output(output_file_);
         output << text << std::flush;
-        if (!output) {
+        if (not output) {
             throw std::runtime_error("cannot write output file " + output_file_.string());
         }
         std::cout << text;

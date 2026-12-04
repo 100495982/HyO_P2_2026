@@ -15,11 +15,11 @@ public:
     using Operator = typename State::Operator;
 
     // Back pointer of the start node, which has no parent.
-    static constexpr std::size_t kNoParent = std::numeric_limits<std::size_t>::max();
+    static constexpr std::size_t NoParent = std::numeric_limits<std::size_t>::max();
 
     // parent is the index of the parent node in the closed list.
     explicit Node(State state, std::int64_t g = 0, std::int64_t h = 0,
-                  std::size_t parent = kNoParent, Operator applied = Operator{})
+                  std::size_t parent = NoParent, Operator applied = Operator{})
         : state_(state), g_(g), h_(h), parent_(parent), applied_(applied) {}
 
     // Read-only accessors. f is computed from g and h, so it can never get
@@ -36,7 +36,7 @@ private:
     // state_   -> state this node represents (stored as a member: a node has a state)
     // g_       -> cost of the path from the start to this node
     // h_       -> heuristic estimate of the remaining cost (0 in Dijkstra)
-    // parent_  -> index of the parent in the closed list, or kNoParent for the start
+    // parent_  -> index of the parent in the closed list, or NoParent for the start
     // applied_ -> operator applied to reach this node (used to print the route)
     State state_;
     std::int64_t g_;

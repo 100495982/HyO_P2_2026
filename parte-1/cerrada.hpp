@@ -18,7 +18,7 @@ template <class State>
 class ClosedList {
 public:
     // Returned by find() when the state is not closed.
-    static constexpr std::size_t npos = Node<State>::kNoParent;
+    static constexpr std::size_t npos = Node<State>::NoParent;
 
     // Reserves room for the expected number of states, to avoid reallocations.
     explicit ClosedList(std::size_t expected_states = 0) {

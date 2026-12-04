@@ -18,22 +18,22 @@ namespace {
 
 // One CSV field: either quoted (may contain commas and doubled quotes) or plain.
 // Number with optional sign, decimals and exponent (captured).
-const std::string kField = R"re((?:"(?:[^"\r\n]|"")*"|[^,"\r\n]*))re";
-const std::string kNumber = R"re((-?[0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?))re";
+const std::string Field = R"re((?:"(?:[^"\r\n]|"")*"|[^,"\r\n]*))re";
+const std::string Number = R"re((-?[0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?))re";
 // IATA code: three uppercase letters or digits (captured).
-const std::string kIata = "([A-Z0-9]{3})";
+const std::string Iata = "([A-Z0-9]{3})";
 // ISO 8601 UTC timestamp; only hours, minutes and seconds are captured.
-const std::string kTime =
+const std::string Time =
     "[0-9]{4}-[0-9]{2}-[0-9]{2}T([0-2][0-9]):([0-5][0-9]):([0-5][0-9])Z";
 
-constexpr int kSecondsPerDay = 24 * 60 * 60;
+constexpr int SecondsPerDay = 24 * 60 * 60;
 
 // Joins the leading columns of a record. The lookahead requires the last of them
 // to be complete: followed by another column or by the end of the line.
 std::regex recordPattern(const std::vector<std::string>& columns) {
     std::string pattern;
     for (const std::string& column : columns) {
-        if (!pattern.empty()) pattern += ',';
+        if (not pattern.empty()) pattern += ',';
         pattern += column;
     }
     pattern += R"re((?=[,\r\n]|$))re";
@@ -43,7 +43,7 @@ std::regex recordPattern(const std::vector<std::string>& columns) {
 // per record).
 std::string readFile(const std::filesystem::path& file) {
     std::ifstream input(file, std::ios::binary);
-    if (!input) throw std::runtime_error("cannot open " + file.string());
+    if (not input) throw std::runtime_error("cannot open " + file.string());
     return std::string(std::istreambuf_iterator<char>(input),
                        std::istreambuf_iterator<char>());
 }
@@ -61,7 +61,7 @@ void forEachRecord(const std::filesystem::path& file, const std::string& expecte
                    const std::regex& record, OnRecord onRecord) {
     const std::string text = readFile(file);
     const std::size_t header_end = text.find('\n');
-    if (!text.starts_with(expected_header) || header_end == std::string::npos) {
+    if (not text.starts_with(expected_header) || header_end == std::string::npos) {
         throw parseError(file, 1, "unexpected header");
     }
     // cursor points at the start of the current line, right after the header.
@@ -75,7 +75,7 @@ void forEachRecord(const std::filesystem::path& file, const std::string& expecte
         }
         // match_continuous forces the match to start exactly at the cursor, so
         // every line must be a valid record.
-        if (!std::regex_search(cursor, text.cend(), match, record,
+        if (not std::regex_search(cursor, text.cend(), match, record,
                                std::regex_constants::match_continuous)) {
             throw parseError(file, line, "malformed record");
         }
@@ -124,7 +124,7 @@ std::optional<int> Graph::findAirport(const std::string& iata) const {
 
 void Graph::loadAirports(const std::filesystem::path& file) {
     // Note the column order: longitude comes before latitude.
-    const std::regex record = recordPattern({kIata, kNumber, kNumber});
+    const std::regex record = recordPattern({Iata, Number, Number});
 
     forEachRecord(file, "acronym,longitude_deg,latitude_deg,", record,
                   [&](const std::smatch& match, std::size_t line) {
@@ -132,7 +132,7 @@ void Graph::loadAirports(const std::filesystem::path& file) {
         // The id of each airport is its position in airports_.
         Airport airport{match[1].str(), std::stod(match[3].str()), std::stod(match[2].str())};
         const int id = static_cast<int>(airports_.size());
-        if (!id_by_iata_.emplace(airport.iata, id).second) {
+        if (not id_by_iata_.emplace(airport.iata, id).second) {
             throw parseError(file, line, "repeated airport " + airport.iata);
         }
         airports_.push_back(airport);
@@ -144,16 +144,16 @@ void Graph::loadAirports(const std::filesystem::path& file) {
 }
 
 void Graph::loadFlights(const std::filesystem::path& file) {
-    const std::string skipped = kField;
-    const std::string captured = "(" + kField + ")";
+    const std::string skipped = Field;
+    const std::string captured = "(" + Field + ")";
     const std::regex record = recordPattern({
-        kIata,     // origin
-        kIata,     // destination
+        Iata,     // origin
+        Iata,     // destination
         skipped,   // flight_edge_id
-        kTime,     // departure_time_utc
-        kTime,     // arrival_time_utc
+        Time,     // departure_time_utc
+        Time,     // arrival_time_utc
         skipped,   // duration_min (rounded, so it is derived from the times)
-        kNumber,   // haversine_km
+        Number,   // haversine_km
         captured,  // airline_name
         skipped,   // airline_iata
         skipped,   // airline_icao
@@ -172,7 +172,7 @@ void Graph::loadFlights(const std::filesystem::path& file) {
         // 6-8 arrival HH:MM:SS, 9 haversine_km, 10 airline, 11 callsign.
         const auto origin = findAirport(match[1].str());
         const auto destination = findAirport(match[2].str());
-        if (!origin || !destination) throw parseError(file, line, "unknown airport");
+        if (not origin || not destination) throw parseError(file, line, "unknown airport");
         // Self-loops (same origin and destination) are counted and discarded.
         if (*origin == *destination) {
             ++discarded_self_loops_;
@@ -182,7 +182,7 @@ void Graph::loadFlights(const std::filesystem::path& file) {
         const int departure = secondsOfDay(match, 3);
         const int arrival = secondsOfDay(match, 6);
         // Every flight lasts under 24 h, so the modulo handles midnight.
-        const int duration = (arrival - departure + kSecondsPerDay) % kSecondsPerDay;
+        const int duration = (arrival - departure + SecondsPerDay) % SecondsPerDay;
         // The file has at most three decimals, so whole metres are exact.
         const std::int64_t distance = std::llround(std::stod(match[9].str()) * 1000.0);
         if (duration <= 0 || distance <= 0) {

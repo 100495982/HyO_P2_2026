@@ -58,7 +58,7 @@ public:
     Solver(State start, State goal, bool brute_force, const Open& open = Open{})
         : start_(start), goal_(goal), brute_force_(brute_force), open_(open) {
         // A* needs h(); fail early if the state does not provide one.
-        if (!brute_force_ && !HasHeuristic<State>) {
+        if (not brute_force_ && not HasHeuristic<State>) {
             throw std::invalid_argument("this state has no heuristic");
         }
     }
@@ -94,7 +94,7 @@ private:
         open_.insert(successors);
 
         // If open runs out before the goal is popped, the goal is unreachable.
-        while (!open_.empty()) {
+        while (not open_.empty()) {
             const Node<State> node = open_.pop();
 
             // The open list may return a state more than once. The first node
@@ -131,7 +131,7 @@ private:
     // Returns h(state) for A*, or 0 for Dijkstra or states without a heuristic.
     std::int64_t heuristic(State state) const {
         if constexpr (HasHeuristic<State>) {
-            if (!brute_force_) return state.h(goal_);
+            if (not brute_force_) return state.h(goal_);
         }
         return 0;
     }
@@ -139,7 +139,7 @@ private:
     // Follows the back pointers from the closed node at that index to the start.
     Solution<State> pathTo(std::size_t index) const {
         Solution<State> solution{closed_[index].g(), {}};
-        for (std::size_t i = index; i != Node<State>::kNoParent; i = closed_[i].parent()) {
+        for (std::size_t i = index; i != Node<State>::NoParent; i = closed_[i].parent()) {
             solution.path.push_back(closed_[i]);
         }
         // The path was built from goal to start, so reverse it.        

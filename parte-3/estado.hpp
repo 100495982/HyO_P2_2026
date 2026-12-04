@@ -21,7 +21,7 @@
 class State {
 public:
     // Seconds in a day: flight schedules repeat every 24 hours.
-    static constexpr std::int64_t kSecondsPerDay = 24 * 60 * 60;
+    static constexpr std::int64_t SecondsPerDay = 24 * 60 * 60;
 
     // Description of an operator: the flight that was taken.
     using Operator = const Flight*;
@@ -50,7 +50,7 @@ public:
         // An operator costs at least the duration of its flight. At most it adds
         // the slack and a wait of less than a day.
         min_cost_ = shortest;
-        max_cost_ = slack_s + kSecondsPerDay - 1 + longest;
+        max_cost_ = slack_s + SecondsPerDay - 1 + longest;
     }
     // Access to the shared graph (used by the manager to print the route).
     static const Graph& graph() { return *graph_; }
@@ -83,8 +83,8 @@ public:
         for (const Flight& flight : graph_->flightsFrom(airport_)) {
             // Seconds until the flight leaves, between 0 and a day minus one.
             const std::int64_t wait =
-                ((flight.departure_s - ready) % kSecondsPerDay + kSecondsPerDay) %
-                kSecondsPerDay;
+                ((flight.departure_s - ready) % SecondsPerDay + SecondsPerDay) %
+                SecondsPerDay;
             // Example: ready at 23:00 for a flight at 01:00 -> wait of 2 h,
             // because the flight is taken on the next day.
             callable(slack + wait + flight.duration_s, State{flight.destination}, &flight);

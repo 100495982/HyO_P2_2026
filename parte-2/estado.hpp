@@ -62,7 +62,7 @@ public:
         const double metres = greatCircleMetres(graph_->airport(airport_),
                                                 graph_->airport(goal.airport_));
         // Round down, so the estimate never exceeds the real distance.
-        return static_cast<std::int64_t>(std::floor(kHeuristicFactor * metres));
+        return static_cast<std::int64_t>(std::floor(HeuristicFactor * metres));
     }
     // Two states are equal if they are at the same airport (needed by the
     // closed list and the goal test).
@@ -70,25 +70,25 @@ public:
 
 private:
     // Mean Earth radius used by the data set to compute the distances.
-    static constexpr double kEarthRadiusMetres = 6'371'008.8;
+    static constexpr double EarthRadiusMetres = 6'371'008.8;
     // Reduction factor that keeps h consistent despite distances rounded to metres.
-    static constexpr double kHeuristicFactor = 0.999;
+    static constexpr double HeuristicFactor = 0.999;
 
     // Haversine formula.
     static double greatCircleMetres(const Airport& from, const Airport& to) {
-        constexpr double kRadians = std::numbers::pi / 180.0;
+        constexpr double Radians = std::numbers::pi / 180.0;
         const double sin_latitude =
-            std::sin((to.latitude_deg - from.latitude_deg) * kRadians / 2);
+            std::sin((to.latitude_deg - from.latitude_deg) * Radians / 2);
         const double sin_longitude =
-            std::sin((to.longitude_deg - from.longitude_deg) * kRadians / 2);
+            std::sin((to.longitude_deg - from.longitude_deg) * Radians / 2);
         // a = sin^2(dLat/2) + cos(lat1) * cos(lat2) * sin^2(dLon/2)
         // distance = 2 * R * asin(sqrt(a))
         const double a = sin_latitude * sin_latitude +
-                         std::cos(from.latitude_deg * kRadians) *
-                             std::cos(to.latitude_deg * kRadians) *
+                         std::cos(from.latitude_deg * Radians) *
+                             std::cos(to.latitude_deg * Radians) *
                              sin_longitude * sin_longitude;
         // min() guards against rounding slightly above 1 for opposite points.
-        return 2 * kEarthRadiusMetres * std::asin(std::min(1.0, std::sqrt(a)));
+        return 2 * EarthRadiusMetres * std::asin(std::min(1.0, std::sqrt(a)));
     }
 
     // Static: one graph for the whole program instead of one per state.

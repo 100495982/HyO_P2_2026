@@ -59,6 +59,7 @@ public:
     // g is the cost of reaching this state. Distances do not depend on it.
     template <class F>
         requires std::invocable<F&, std::int64_t, State, Operator>
+    // this function is what defines the expansion of a node which in result generates the children
     void children([[maybe_unused]] std::int64_t g, F&& callable) const {
         // Precondition: there is a connection from the current airport.
         // Postcondition: the traveller is at link.destination.

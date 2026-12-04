@@ -68,23 +68,23 @@ private:
     // Reads origin, destination, start time and slack; rejects bad or extra data.
     void readInput() {
         std::ifstream input(input_file_);
-        if (!input) {
+        if (not input) {
             throw std::runtime_error("cannot open input file " + input_file_.string());
         }
         std::string start, slack, extra;
-        if (!(input >> origin_ >> destination_ >> start >> slack) || (input >> extra)) {
+        if (not (input >> origin_ >> destination_ >> start >> slack) || (input >> extra)) {
             throw std::runtime_error(input_file_.string() +
                                      ": expected origin, destination, HH:MM and minutes, "
                                      "one per line");
         }
         // Start time: HH:MM between 00:00 and 23:59, converted to seconds.
         std::smatch time;
-        if (!std::regex_match(start, time, std::regex("([01][0-9]|2[0-3]):([0-5][0-9])"))) {
+        if (not std::regex_match(start, time, std::regex("([01][0-9]|2[0-3]):([0-5][0-9])"))) {
             throw std::runtime_error("invalid start time (expected HH:MM): " + start);
         }
         start_s_ = std::stoll(time[1].str()) * 3600 + std::stoll(time[2].str()) * 60;
         // Slack: a non-negative whole number of minutes, converted to seconds.
-        if (!std::regex_match(slack, std::regex("[0-9]{1,6}"))) {
+        if (not std::regex_match(slack, std::regex("[0-9]{1,6}"))) {
             throw std::runtime_error("invalid slack (expected whole minutes): " + slack);
         }
         slack_s_ = std::stoll(slack) * 60;
@@ -92,13 +92,13 @@ private:
     // Converts an IATA code into the state of that airport.
     static State stateOf(const Graph& graph, const std::string& iata) {
         const std::optional<int> airport = graph.findAirport(iata);
-        if (!airport) throw std::runtime_error("unknown airport: " + iata);
+        if (not airport) throw std::runtime_error("unknown airport: " + iata);
         return State{*airport};
     }
 
     // HH:MM of a time of day in seconds. Seconds are dropped, not rounded.
     static std::string clock(std::int64_t seconds) {
-        const std::int64_t minutes = (seconds % State::kSecondsPerDay) / 60;
+        const std::int64_t minutes = (seconds % State::SecondsPerDay) / 60;
         std::ostringstream text;
         text << std::setfill('0') << std::setw(2) << minutes / 60 << ':' << std::setw(2)
              << minutes % 60;
@@ -108,7 +108,7 @@ private:
     // Text of the solution, in the format of the output file.
     static std::string describe(const Graph& graph,
                                 const std::optional<Solution<State>>& solution) {
-        if (!solution) return "No route found\n";
+        if (not solution) return "No route found\n";
 
         // The first node is the start, which was reached by no flight.
         std::ostringstream text;
@@ -127,7 +127,7 @@ private:
     void report(const std::string& text) const {
         std::ofstream output(output_file_);
         output << text << std::flush;
-        if (!output) {
+        if (not output) {
             throw std::runtime_error("cannot write output file " + output_file_.string());
         }
         std::cout << text;
